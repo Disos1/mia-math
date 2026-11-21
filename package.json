@@ -8,7 +8,7 @@
     "dev:cold": "./scripts/warm-cache.sh && vite",
     "warm": "./scripts/warm-cache.sh",
     "build": "tsc -b && vite build",
-    "test": "vitest run",
+    "test": "vitest run && node scripts/verify-privacy-backup.mjs",
     "test:watch": "vitest",
     "lint": "eslint .",
     "preview": "vite preview"
