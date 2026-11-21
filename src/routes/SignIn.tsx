@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { isSignupRefused } from '../lib/authErrors';
 
 /**
  * Parent-facing auth gate — shown once per device.
@@ -29,13 +30,18 @@ export function SignIn() {
     const { error: err } = await supabase.auth.signInWithOtp({
       email:   email.trim(),
       options: {
-        shouldCreateUser: true,
+        // Invite-only for now: existing accounts can sign in, new emails are
+        // refused. Turn back on (or add invite codes) when the beta opens.
+        shouldCreateUser: false,
         emailRedirectTo:  window.location.origin + import.meta.env.BASE_URL,
       },
     });
 
     setLoading(false);
-    if (err) {
+    if (err && isSignupRefused(err)) {
+      setError('הכתובת הזו עדיין לא רשומה. כרגע ההצטרפות היא בהזמנה בלבד.');
+      console.error('[SignIn] send:', err.message);
+    } else if (err) {
       setError('לא הצלחנו לשלוח אמייל. נסו שוב.');
       console.error('[SignIn] send:', err.message);
     } else {
