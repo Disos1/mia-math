@@ -9,6 +9,7 @@ import { mergeMasteryMaps, ledgerFromAttempts, mergeLedgers, reconcileAccuracy }
 import { hydrateClassPosition } from './lib/curriculum/classPosition';
 import { supabase, SUPABASE_CONFIGURED } from './lib/supabase';
 import { reconcileLocalState } from './lib/localStateSync';
+import { fetchMyProducts, isLocked } from './lib/access';
 import { initSync, clearSync, pullProfile, pullMasteryMap, pullSessionRecords, pullClassPosition, pullAttemptRows, syncMasteryMap, migrateLocalToRemote, migrateSessionRecords, deleteRemoteProfile } from './lib/sync';
 import type { Profile, Avatar, DiagnosticAttempt, SessionMode, DiagnosticItem as DiagnosticItemType } from './types';
 
@@ -23,6 +24,8 @@ import { ModePicker }         from './routes/ModePicker';
 import { Session }            from './routes/Session';
 import { Parent }             from './routes/Parent';
 import { TrophyRoom }         from './routes/TrophyRoom';
+import { ModuleLocked }       from './routes/ModuleLocked';
+import { ParentLock }         from './routes/ParentLock';
 
 // ─── Screen names ─────────────────────────────────────────────────────────────
 type Screen =
@@ -58,6 +61,8 @@ export default function App() {
   // Routing state
   const [screen, setScreen]             = useState<Screen>(getInitialScreen);
   const [parentReturn, setParentReturn] = useState<Screen>('welcome');
+  // Module access from the server (fail open: unknown = not locked).
+  const [mathLocked, setMathLocked]     = useState(false);
 
   // Diagnostic state
   const [diagIndex, setDiagIndex]           = useState(0);
@@ -85,6 +90,7 @@ export default function App() {
     authUserIdRef.current = userId;
     initSync(userId);
     storeLocalOwner(userId); // stamp this device as belonging to this auth user
+    fetchMyProducts().then(ps => setMathLocked(isLocked(ps, 'math')));
 
     // Try to pull the remote profile for this auth user
     const remote = await pullProfile(userId);
@@ -182,6 +188,7 @@ export default function App() {
         } else {
           // Signed out
           authUserIdRef.current = null;
+          setMathLocked(false);
           clearSync();
           setProfile(null);
           setScreen('signIn');
@@ -355,6 +362,9 @@ export default function App() {
     : null;
 
   const renderScreen = () => {
+    if (mathLocked && screen !== 'signIn' && screen !== 'authLoading' && screen !== 'parent') {
+      return <ModuleLocked onParent={openParent} />;
+    }
     switch (screen) {
 
       // ── Auth screens ──────────────────────────────────────────────────────
@@ -476,14 +486,19 @@ export default function App() {
           />
         );
 
-      case 'parent':
-        return (
+      case 'parent': {
+        const parent = (
           <Parent
             profile={profile}
             onBack={() => setScreen(parentReturn)}
             onReset={handleReset}
           />
         );
+        // PIN lock only when there is a real account (dev/offline mode has none).
+        return SUPABASE_CONFIGURED
+          ? <ParentLock onBack={() => setScreen(parentReturn)}>{parent}</ParentLock>
+          : parent;
+      }
 
       default:
         return null;

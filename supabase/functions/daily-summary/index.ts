@@ -2,13 +2,18 @@
  * Daily summary Edge Function
  *
  * Called once per day by the GitHub Actions cron (see .github/workflows/daily-summary.yml).
- * For every auth user who has a profile and at least one session in the last 7 days,
+ * For every auth user who has a profile, the daily email switched on
+ * (notification_prefs) and at least one session in the last 7 days,
  * it sends a dashboard-style summary email via Resend. After 7+ days without
  * practice it sends a short nudge instead (day 8, then weekly) — never silence.
  *
  * Required Supabase secrets (set via Supabase dashboard → Project Settings → Edge Functions):
  *   RESEND_API_KEY      — from resend.com
- *   SUMMARY_FROM_EMAIL  — e.g. "Mia Math <noreply@yourdomain.com>"
+ *   SUMMARY_FROM_EMAIL  — e.g. "<Brand> <noreply@yourdomain.com>"
+ *   APP_URL             — optional; app root for links (default: the GitHub Pages URL)
+ *
+ * Every email carries an unsubscribe link (to the app's unsubscribe.html) and
+ * List-Unsubscribe / List-Unsubscribe-Post headers (see unsubscribe.ts).
  *
  * Trigger auth: requests must carry header x-cron-secret whose SHA-256 matches
  * public.cron_secrets(name='daily-summary'); otherwise 401. GitHub secret: MIA_EMAIL_CRON_SECRET.
@@ -21,6 +26,11 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { reportDay as toLocalDate, shiftDay, dayLabel, dayStartIso } from './reportDate.ts';
 import { CRON_SECRET_HEADER, CRON_SECRET_NAME, isCronAuthorized } from './cronAuth.ts';
 import { englishSection, type EnglishRow } from './english.ts';
+import { APP_URL_DEFAULT, addFooter, unsubscribeFooter, unsubscribeHeaders, unsubscribePageUrl } from './unsubscribe.ts';
+
+type Gender = 'f' | 'm';
+/** Pick the feminine or masculine wording for the learner (default feminine, as in the app). */
+const he = (g: Gender, f: string, m: string): string => (g === 'm' ? m : f);
 
 // ─── Hebrew display maps ──────────────────────────────────────────────────────
 
@@ -161,7 +171,19 @@ const STUCK_SUGGESTIONS: Record<string, string> = {
 function skillName(code: string): string  { return SKILL_NAMES[code]  ?? code; }
 function strandName(code: string): string { return STRAND_NAMES[code] ?? code; }
 function errorName(code: string): string  { return ERROR_NAMES[code]  ?? code; }
-function stuckSuggestion(code: string): string {
+// Masculine versions, only where the wording differs.
+const STUCK_SUGGESTIONS_M: Record<string, string> = {
+  ARITH_SUB_REGROUP_ZERO: 'שבו יחד עם דף: 300 − 47. בקשו ממנו לפרוט מאה לעשר עשרות בקול רם, בלי למהר.',
+  ARITH_MULT_6_9:         'בדרך לבית הספר: כמה זה 7×8? אם הוא סופר — תנו עוגן: 7×7=49, ועוד 7.',
+  ARITH_WORD_3STEP:       'קראו סיפור חשבוני ובקשו ממנו לספר אותו במילים שלו לפני שפותרים.',
+  FRAC_OF_QUANTITY:       'פזרו 12 קלפים ובקשו רבע מהם. תנו לו לחלק ל-4 ערמות בעצמו.',
+  MEAS_UNIT_CONVERT_CM:   'מדדו יחד את הגובה שלו במטר ובס״מ — כמה זה רק בס״מ?',
+};
+function stuckSuggestion(code: string, gender: Gender = 'f'): string {
+  if (gender === 'm') {
+    return STUCK_SUGGESTIONS_M[code] ?? STUCK_SUGGESTIONS[code]
+      ?? 'בקשו ממנו להסביר לכם איך פותרים — ללמד זו הדרך הכי טובה ללמוד.';
+  }
   return STUCK_SUGGESTIONS[code] ?? 'בקשו ממנה להסביר לכם איך פותרים — ללמד זו הדרך הכי טובה ללמוד.';
 }
 
@@ -228,6 +250,8 @@ export function buildEmail(
   weekAttempts:   Array<{ skill_code: string; correct: boolean }> = [],
   reportDate:     string = toLocalDate(new Date()),
   englishRow:     EnglishRow | null = null,
+  gender:         Gender = 'f',
+  appUrl:         string = APP_URL_DEFAULT,
 ): { subject: string; html: string } {
 
   // This week's first answers per topic — what she actually did, not the
@@ -273,7 +297,7 @@ export function buildEmail(
     .slice(0, 8);
 
   const subject = todayCount > 0
-    ? `✅ ${childName} תרגלה ב-${reportDate} — סיכום יומי`
+    ? `✅ ${childName} ${he(gender, 'תרגלה', 'תרגל')} ב-${reportDate} — סיכום יומי`
     : `📊 סיכום ל-${reportDate} — ${childName}`;
 
   const accColor7d = accuracy7d === null ? '#6B7280'
@@ -303,7 +327,7 @@ export function buildEmail(
           <div style="font-size:12px;color:#6B7280;margin-top:3px;">
             מדד השליטה השמור, בתרגול מספרי ללא המחשה: ${Math.round(r.first_attempt_accuracy * 100)}%
           </div>
-          <div style="font-size:13px;color:#6B7280;margin-top:3px;">💡 ${stuckSuggestion(r.skill_code)}</div>
+          <div style="font-size:13px;color:#6B7280;margin-top:3px;">💡 ${stuckSuggestion(r.skill_code, gender)}</div>
         </div>`).join('')}
     </div>` : '';
 
@@ -410,7 +434,7 @@ export function buildEmail(
   ${strandHtml}
 
   <div style="text-align:center;padding-top:16px;border-top:1px solid #F3F4F6;">
-    <a href="https://disos1.github.io/mia-math/"
+    <a href="${appUrl}"
        style="display:inline-block;background:#C4A7E7;color:white;text-decoration:none;
               border-radius:12px;padding:10px 24px;font-weight:bold;font-size:15px;">
       פתח דאשבורד הורים
@@ -426,9 +450,12 @@ export function buildEmail(
 
 // ─── No-practice nudge ────────────────────────────────────────────────────────
 
-function buildNudgeEmail(childName: string, daysSince: number, lastDay: string): { subject: string; html: string } {
+export function buildNudgeEmail(
+  childName: string, daysSince: number, lastDay: string,
+  gender: Gender = 'f', appUrl: string = APP_URL_DEFAULT,
+): { subject: string; html: string } {
   const lastHe = dayLabel(lastDay);
-  const subject = `💤 ${childName} לא תרגלה ${daysSince} ימים`;
+  const subject = `💤 ${childName} ${he(gender, 'לא תרגלה', 'לא תרגל')} ${daysSince} ימים`;
   const html = `<!DOCTYPE html>
 <html dir="rtl" lang="he"><head><meta charset="UTF-8"></head>
 <body dir="rtl" style="font-family:Arial,sans-serif;background:#F8F4ED;margin:0;padding:24px;direction:rtl;text-align:right;">
@@ -437,13 +464,13 @@ function buildNudgeEmail(childName: string, daysSince: number, lastDay: string):
   <p style="color:#6B7280;margin:0 0 18px;font-size:14px;">התרגול האחרון של ${childName} היה ב-${lastHe}.</p>
   <div style="background:#F3EEFF;border-radius:12px;padding:14px;margin-bottom:14px;font-size:14px;color:#2D3047;line-height:1.6;">
     💡 <strong>הצעה:</strong> 10 דקות רגע לפני שיעורי הבית. האפליקציה מתרגלת את מה שלומדים עכשיו בכיתה
-    (ה.ש.ב.ח.ה ד׳), וברגע שהיא שולטת בנושא — ממשיכה הלאה בלי לחכות לכיתה.
+    (ה.ש.ב.ח.ה ד׳), וברגע ש${he(gender, 'היא שולטת', 'הוא שולט')} בנושא — ${he(gender, 'ממשיכה', 'ממשיך')} הלאה בלי לחכות לכיתה.
   </div>
   <div style="background:#FEF9C3;border-radius:12px;padding:14px;margin-bottom:18px;font-size:13px;color:#2D3047;line-height:1.6;">
-    📚 כדאי לעדכן במסך ההורים איפה הכיתה בספר — לפי החוברות שלה.
+    📚 כדאי לעדכן במסך ההורים איפה הכיתה בספר — לפי החוברות ${he(gender, 'שלה', 'שלו')}.
   </div>
   <div style="text-align:center;">
-    <a href="https://disos1.github.io/mia-math/"
+    <a href="${appUrl}"
        style="display:inline-block;background:#C4A7E7;color:white;text-decoration:none;border-radius:12px;padding:10px 24px;font-weight:bold;font-size:15px;">
       פתח את האפליקציה
     </a>
@@ -459,6 +486,7 @@ Deno.serve(async (req) => {
   const serviceKey  = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
   const resendKey   = Deno.env.get('RESEND_API_KEY');
   const fromEmail   = Deno.env.get('SUMMARY_FROM_EMAIL') ?? 'onboarding@resend.dev';
+  const appUrl      = Deno.env.get('APP_URL') ?? APP_URL_DEFAULT;
 
   const db = createClient(supabaseUrl, serviceKey, {
     auth: { autoRefreshToken: false, persistSession: false },
@@ -487,8 +515,14 @@ Deno.serve(async (req) => {
     return new Response('RESEND_API_KEY not set', { status: 500 });
   }
 
-  const { data: { users }, error: usersErr } = await db.auth.admin.listUsers();
-  if (usersErr) return new Response(usersErr.message, { status: 500 });
+  // Page through every account (one call returns 50 by default).
+  const users: Array<{ id: string; email?: string }> = [];
+  for (let page = 1; ; page++) {
+    const { data, error: usersErr } = await db.auth.admin.listUsers({ page, perPage: 1000 });
+    if (usersErr) return new Response(usersErr.message, { status: 500 });
+    users.push(...data.users);
+    if (data.users.length < 1000) break;
+  }
 
   // Freeze the report date once; no mixed dates if processing crosses midnight.
   const today = toLocalDate(new Date());
@@ -500,11 +534,24 @@ Deno.serve(async (req) => {
 
     const { data: profile } = await db
       .from('profiles')
-      .select('profile_id, display_name, gap_profile_json')
+      .select('profile_id, display_name, gender, gap_profile_json')
       .eq('auth_user_id', user.id)
       .maybeSingle();
 
     if (!profile) continue;
+
+    // Email preference + unsubscribe token (row created on first use).
+    await db.from('notification_prefs')
+      .upsert({ user_id: user.id }, { onConflict: 'user_id', ignoreDuplicates: true });
+    const { data: prefs } = await db
+      .from('notification_prefs')
+      .select('daily_email, unsubscribe_token')
+      .eq('user_id', user.id)
+      .maybeSingle();
+    if (!prefs || !prefs.daily_email) continue;        // unsubscribed (or unknown): send nothing
+    const gender: Gender = profile.gender === 'm' ? 'm' : 'f';
+    const footer  = unsubscribeFooter(unsubscribePageUrl(appUrl, prefs.unsubscribe_token));
+    const headers = unsubscribeHeaders(supabaseUrl, prefs.unsubscribe_token);
 
     // Use started_at for the 14-day window so partial sessions are included
     // and the previous week is available for the trend line.
@@ -540,11 +587,12 @@ Deno.serve(async (req) => {
         (new Date(today).getTime() - new Date(lastDay).getTime()) / (24 * 60 * 60 * 1000));
       if (!(daysSince === 8 || (daysSince > 8 && daysSince % 7 === 0))) continue;
 
-      const nudge = buildNudgeEmail(profile.display_name, daysSince, lastDay);
+      const nudge = buildNudgeEmail(profile.display_name, daysSince, lastDay, gender, appUrl);
       const res = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from: fromEmail, to: user.email, subject: nudge.subject, html: nudge.html }),
+        body: JSON.stringify({ from: fromEmail, to: user.email, subject: nudge.subject,
+                                html: addFooter(nudge.html, footer), headers }),
       });
       if (res.ok) sent.push(user.email);
       else console.error('[summary] Resend error (nudge):', await res.text());
@@ -589,6 +637,8 @@ Deno.serve(async (req) => {
       weekAttempts ?? [],
       today,
       englishRow ?? null,
+      gender,
+      appUrl,
     );
 
     const res = await fetch('https://api.resend.com/emails', {
@@ -597,7 +647,7 @@ Deno.serve(async (req) => {
         'Authorization': `Bearer ${resendKey}`,
         'Content-Type':  'application/json',
       },
-      body: JSON.stringify({ from: fromEmail, to: user.email, subject, html }),
+      body: JSON.stringify({ from: fromEmail, to: user.email, subject, html: addFooter(html, footer), headers }),
     });
 
     if (res.ok) sent.push(user.email);

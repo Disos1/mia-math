@@ -23,6 +23,8 @@ import {
 interface Props {
   profileId:  string;
   masteryMap: MasteryMap;
+  childName?: string;
+  gender?:    'f' | 'm';
 }
 
 const builtIn = (skills: string[]) => skills.some(s => SKILLS_WITH_PRACTICE.includes(s));
@@ -39,7 +41,9 @@ function standingLines(s: Standing): Array<{ text: string; color: string }> {
   return lines;
 }
 
-export function ClassAlignmentCard({ profileId, masteryMap }: Props) {
+export function ClassAlignmentCard({ profileId, masteryMap, childName, gender = 'f' }: Props) {
+  const he = (f: string, m: string) => (gender === 'm' ? m : f);
+  const who = childName?.trim() || he('הילדה', 'הילד');
   const [position, setPosition] = useState(() => loadClassPosition(profileId));
   const standing = useMemo(() => standingVsClass(position, masteryMap), [position, masteryMap]);
 
@@ -53,7 +57,7 @@ export function ClassAlignmentCard({ profileId, masteryMap }: Props) {
       <div className="text-sm font-bold text-[#2D3047]">📚 איפה הכיתה בספר?</div>
       <div className="text-xs text-gray-500 mt-1 mb-4 leading-relaxed">
         ה.ש.ב.ח.ה ד׳ · שלושת הספרים נלמדים במקביל. בכל ספר האפליקציה מתקדמת לפי סדר הנושאים
-        בספר, וכשמיה שולטת בנושא היא ממשיכה לבא אחריו בלי לחכות לכיתה. המיקום כאן קובע מה נחשב
+        בספר, וכש{who} {he('שולטת', 'שולט')} בנושא {he('היא ממשיכה', 'הוא ממשיך')} לבא אחריו בלי לחכות לכיתה. המיקום כאן קובע מה נחשב
         "חזרה" ומתי מופיע "לפני הכיתה".
       </div>
 

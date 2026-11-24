@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <meta name="referrer" content="no-referrer" />
+  <title>הפסקת הסיכום היומי</title>
+  <style>
+    body { font-family: Heebo, Arial, sans-serif; background: #F8F4ED; margin: 0; padding: 24px; color: #2D3047; }
+    main { max-width: 420px; margin: 40px auto; background: white; border-radius: 20px; padding: 28px; text-align: center; }
+    h1 { font-size: 22px; margin: 0 0 10px; }
+    p { color: #6B7280; line-height: 1.6; margin: 0 0 18px; }
+    button { font: inherit; font-weight: bold; border: 0; border-radius: 14px; padding: 12px 22px; cursor: pointer; }
+    .primary { background: #C4A7E7; color: white; font-size: 16px; }
+    .link { background: none; color: #6B7280; text-decoration: underline; font-weight: normal; margin-top: 14px; }
+    button:disabled { opacity: .5; cursor: default; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main>
+    <div style="font-size:56px;margin-bottom:10px;">📭</div>
+
+    <section id="ask">
+      <h1>להפסיק את הסיכום היומי?</h1>
+      <p>לא נשלח יותר את מייל הסיכום היומי לחשבון הזה. קוד הכניסה לאפליקציה ימשיך להגיע כרגיל.</p>
+      <button id="stop" class="primary">כן, להפסיק</button>
+    </section>
+
+    <section id="done" hidden>
+      <h1>הסיכום היומי הופסק</h1>
+      <p>אפשר להפעיל אותו שוב בכל זמן במסך ההורים.</p>
+      <button id="undo" class="link">טעות, להפעיל שוב</button>
+    </section>
+
+    <section id="back" hidden>
+      <h1>הסיכום היומי פעיל שוב</h1>
+      <p>המייל הבא יגיע כרגיל.</p>
+    </section>
+
+    <section id="error" hidden>
+      <h1>משהו לא עבד</h1>
+      <p id="error-text">נסו שוב בעוד רגע, או כבו את הסיכום במסך ההורים.</p>
+    </section>
+  </main>
+
+  <script>
+    // The token is read once and removed from the address bar, so it is not
+    // left in the browser history. Nothing changes until a button is pressed.
+    (function () {
+      var FN = 'https://qstwjwkaiirtqudghiqi.supabase.co/functions/v1/unsubscribe';
+      var token = new URLSearchParams(location.search).get('t');
+      if (token) history.replaceState(null, '', location.pathname);
+
+      function show(id) {
+        ['ask', 'done', 'back', 'error'].forEach(function (s) {
+          document.getElementById(s).hidden = s !== id;
+        });
+      }
+      function fail(text) {
+        if (text) document.getElementById('error-text').textContent = text;
+        show('error');
+      }
+      if (!/^[0-9a-f-]{36}$/i.test(token || '')) {
+        fail('הקישור לא שלם. פתחו אותו שוב מתוך המייל, או כבו את הסיכום במסך ההורים.');
+        return;
+      }
+      function send(action, button, next) {
+        button.disabled = true;
+        fetch(FN, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ t: token, action: action }),
+        }).then(function (r) {
+          if (r.ok) return show(next);
+          if (r.status === 404) return fail('הקישור כבר לא בתוקף. אפשר לכבות את הסיכום במסך ההורים.');
+          fail();
+        }).catch(function () { fail(); })
+          .finally(function () { button.disabled = false; });
+      }
+      var stop = document.getElementById('stop');
+      var undo = document.getElementById('undo');
+      stop.addEventListener('click', function () { send('unsubscribe', stop, 'done'); });
+      undo.addEventListener('click', function () { send('resubscribe', undo, 'back'); });
+    })();
+  </script>
+</body>
+</html>

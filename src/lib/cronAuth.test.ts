@@ -33,7 +33,7 @@ describe('daily-summary cron auth', () => {
   it('checks the secret before any email work', () => {
     const auth = source.indexOf('isCronAuthorized(req.headers.get(CRON_SECRET_HEADER)');
     expect(auth).toBeGreaterThan(0);
-    expect(auth).toBeLessThan(source.indexOf('auth.admin.listUsers()'));
+    expect(auth).toBeLessThan(source.indexOf('auth.admin.listUsers('));
     expect(auth).toBeLessThan(source.indexOf('api.resend.com'));
   });
 });

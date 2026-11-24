@@ -3,6 +3,7 @@ import ts from 'typescript';
 import source from '../../supabase/functions/daily-summary/index.ts?raw';
 import * as dates from '../../supabase/functions/daily-summary/reportDate';
 import * as english from '../../supabase/functions/daily-summary/english';
+import * as unsub from '../../supabase/functions/daily-summary/unsubscribe';
 
 // Exercise the actual Deno email builder without starting its handler or sending email.
 const exports: Record<string, unknown> = {};
@@ -10,7 +11,8 @@ const js = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText;
 new Function('exports', 'require', 'Deno', js)(exports,
-  (name: string) => name === './reportDate.ts' ? dates : name === './english.ts' ? english : {
+  (name: string) => name === './reportDate.ts' ? dates : name === './english.ts' ? english
+    : name === './unsubscribe.ts' ? unsub : {
     createClient() { throw new Error('Network access is forbidden in render tests'); },
   }, { serve() { /* Register nothing: render-only test. */ } });
 const buildEmail = exports.buildEmail as (...args: unknown[]) => { subject: string; html: string };

@@ -8,6 +8,7 @@ import { loadMasteryMap, loadLedger } from '../lib/sessionStore';
 import { auditMastery } from '../lib/masteryAudit';
 import { ClassAlignmentCard } from '../components/parent/ClassAlignmentCard';
 import { PracticeRhythmCard } from '../components/parent/PracticeRhythmCard';
+import { EmailPrefsCard } from '../components/parent/EmailPrefsCard';
 
 interface Props {
   profile: Profile | null;
@@ -199,7 +200,8 @@ export function Parent({ profile, onBack, onReset }: Props) {
             <PracticeRhythmCard records={sessions} />
 
             {/* ── School alignment: where is the class, is she ahead? ────── */}
-            <ClassAlignmentCard profileId={profile.profileId} masteryMap={masteryMap} />
+            <ClassAlignmentCard profileId={profile.profileId} masteryMap={masteryMap}
+              childName={childName} gender={gender} />
 
             {/* ── North Star: the 5-second read ──────────────────────────── */}
             <div className="bg-white card-shadow rounded-3xl p-6" style={{ borderTop: '4px solid #C4A7E7' }}>
@@ -417,6 +419,11 @@ export function Parent({ profile, onBack, onReset }: Props) {
 
           </div>
         )}
+
+        {/* ── Daily email on/off (also reachable from the email's unsubscribe link) */}
+        <div className="mt-4">
+          <EmailPrefsCard />
+        </div>
       </div>
 
       {/* ── Reset confirmation modal ────────────────────────────────────────── */}
