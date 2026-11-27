@@ -9,6 +9,7 @@ import { auditMastery } from '../lib/masteryAudit';
 import { ClassAlignmentCard } from '../components/parent/ClassAlignmentCard';
 import { PracticeRhythmCard } from '../components/parent/PracticeRhythmCard';
 import { EmailPrefsCard } from '../components/parent/EmailPrefsCard';
+import { ExamReadinessCard } from '../components/parent/ExamReadinessCard';
 
 interface Props {
   profile: Profile | null;
@@ -195,6 +196,9 @@ export function Parent({ profile, onBack, onReset }: Props) {
                 </div>
               </div>
             )}
+
+            {/* ── Midterm 18 Dec 2026: is she ready? (hides itself after) ── */}
+            <ExamReadinessCard ledger={loadLedger(profile.profileId)} records={sessions} gender={gender} />
 
             {/* ── Practice rhythm: did she get the time at all? ──────────── */}
             <PracticeRhythmCard records={sessions} />

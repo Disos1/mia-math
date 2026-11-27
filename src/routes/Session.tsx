@@ -59,6 +59,19 @@ import { loadRecentItemIds, appendRecentItemIds } from '../lib/items/recentItems
 import { updateProfile } from '../lib/profile';
 import { starsForSession, COMBO_BONUS_1, MIN_ITEMS_FOR_STARS } from '../lib/trophies';
 import { loadClassPosition } from '../lib/curriculum/classPosition';
+import { activeExam, examSkills, examRepairOrder, MIDTERM_2026 } from '../lib/exam/midterm';
+import type { AttemptLedger as Ledger } from '../lib/masteryTracker';
+
+/** The coming test's focus for the composer, or undefined once it is over. */
+function examFocus(ledger: Ledger, gender: 'f' | 'm') {
+  const exam = activeExam(new Date().toISOString(), MIDTERM_2026);
+  if (!exam) return undefined;
+  return {
+    skills:      examSkills(exam),
+    repairOrder: examRepairOrder(exam, ledger),
+    why:         t('exam.repair_why', { gender }),
+  };
+}
 import { loadLiveSession, saveLiveSession, clearLiveSession, resumeIndex } from '../lib/liveSession';
 
 // ─── Props ────────────────────────────────────────────────────────────────────
@@ -79,7 +92,7 @@ interface Props {
 // CPA state is still tracked internally for future use by the mastery system.
 // Phase 3 re-introduces these messages alongside the dynamic item generator.
 
-type SessionFeedback =
+export type SessionFeedback =
   | null
   | { kind: 'correct' }
   | { kind: 'wrong' }
@@ -176,6 +189,9 @@ export function Session({ profile, mode: requestedMode, onComplete, onTrophyRoom
       // Her textbook (ה.ש.ב.ח.ה ד'): the parent's "where is the class" setting,
       // or the publisher's pacing estimate until he sets it.
       classPosition:     loadClassPosition(profile.profileId),
+      // Midterm 18 Dec 2026: the test owns the repair and review slots until
+      // then; new material still follows the class (see lib/exam/midterm.ts).
+      exam:              examFocus(loadLedger(profile.profileId), profile.gender),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []   // intentionally empty: compose once, on mount
@@ -749,10 +765,14 @@ interface ItemViewProps {
   layerTransition?: { from: CPALayer; to: CPALayer } | null;
   onAnswer:         (answer: string | number, timeMs: number) => void;
   onOpenExit?:      () => void;
+  /** False in a practice test: a tapped option is marked as chosen, never as
+   *  right or wrong — as on paper. Defaults to true. */
+  reveal?:          boolean;
 }
 
-function PracticeItemView({
+export function PracticeItemView({
   planItem, isBlockStart, index, total, mode, combo, feedback, isRetry, sigHit, layerTransition, onAnswer, onOpenExit,
+  reveal = true,
 }: ItemViewProps) {
   const { item, sessionPhase } = planItem;
 
@@ -781,6 +801,7 @@ function PracticeItemView({
       return '#F5EFE6';
     }
     if (!locked || selected !== opt) return '#F5EFE6';
+    if (!reveal) return '#DCD0F0';
     return opt === item.correct ? '#B8E5C9' : '#FFCFC9';
   };
 

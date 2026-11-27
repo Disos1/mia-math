@@ -18,7 +18,17 @@ import React from 'react';
  * and op ∈ { + − - × ÷ = < > / }
  * It also isolates mixed numbers ("2 1/3") as a single run.
  * and wraps each run in <bdi dir="ltr" style={{unicodeBidi:'isolate'}}>
+ *
+ * Division is DISPLAYED as ":" — the sign her class and her tests use
+ * ("120 : 6", board of 16 Nov 2026). Generators keep writing ÷ so the run
+ * detection and answer comparison stay unchanged; only the glyph shown
+ * changes, and only after the run has been isolated, so "120 : 6" can never
+ * be reordered into "6 : 120".
  */
+
+/** The division sign her school writes. */
+export const DIV_SIGN = ':';
+const showDiv = (s: string) => s.replace(/÷/g, DIV_SIGN);
 
 /** A number may carry thousands groups ("1,000,000") and a power written as a
  *  superscript ("2³", topic 12 of the mult/div book) — both stay inside it. */
@@ -63,16 +73,16 @@ export function MathText({ children, className }: Props) {
   MATH_RUN.lastIndex = 0; // reset stateful regex
   while ((match = MATH_RUN.exec(text)) !== null) {
     if (match.index > last) {
-      parts.push(text.slice(last, match.index));
+      parts.push(showDiv(text.slice(last, match.index)));
     }
     parts.push(
       <bdi key={idx++} dir="ltr" style={{ unicodeBidi: 'isolate' }}>
-        {match[0]}
+        {showDiv(match[0])}
       </bdi>
     );
     last = match.index + match[0].length;
   }
-  if (last < text.length) parts.push(text.slice(last));
+  if (last < text.length) parts.push(showDiv(text.slice(last)));
 
   return <span className={className}>{parts}</span>;
 }

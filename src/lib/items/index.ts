@@ -56,6 +56,7 @@ import {
   generateDivOneDigit, generateDivLong, generateDivLongB, generateDiv39, generateDiv6,
   generateDivisibility, generatePrimes, generateFactorise,
 } from './generators/multDiv';
+import { generateMultOneDigit, generateWordMultDiv, generateMathInsight } from './generators/midterm';
 
 type GenFn = (opts: GenerateOpts) => PracticeItem[];
 
@@ -142,6 +143,10 @@ const REGISTRY: Record<string, GenFn> = {
   NUM_DIVISIBILITY:       generateDivisibility,
   NUM_PRIMES:             generatePrimes,
   NUM_FACTORISE:          generateFactorise,
+  // Midterm 18 Dec 2026 — topics the poster lists that had no practice
+  MULT_ONE_DIGIT:         generateMultOneDigit,
+  WORD_MULT_DIV:          generateWordMultDiv,
+  MATH_INSIGHT:           generateMathInsight,
 };
 
 /** All skill codes for which a generator exists. */

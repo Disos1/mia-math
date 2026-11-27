@@ -42,11 +42,11 @@ describe('MathText', () => {
 
   it('isolates a bracketed expression together with its brackets', () => {
     expect(isolates('כמה זה 20 − (4 + 3)?')).toEqual(['20 − (4 + 3)']);
-    expect(isolates('כמה זה 36 ÷ (3 × 2)?')).toEqual(['36 ÷ (3 × 2)']);
+    expect(isolates('כמה זה 36 ÷ (3 × 2)?')).toEqual(['36 : (3 × 2)']);
   });
 
   it('leaves a Hebrew parenthetical alone', () => {
-    expect(isolates('147 ÷ 3 — כמה יוצא (בלי השארית)?')).toEqual(['147 ÷ 3']);
+    expect(isolates('147 ÷ 3 — כמה יוצא (בלי השארית)?')).toEqual(['147 : 3']);
   });
 
   it('isolates a sum of fractions whole', () => {
@@ -65,5 +65,12 @@ describe('MathText', () => {
 
   it('keeps a missing addend in place', () => {
     expect(isolates('86,774 + ? = 183,696. מה המחובר החסר?')).toEqual(['86,774 + ? = 183,696']);
+  });
+
+  it('shows division as ":" (her class writes 120:6) and keeps it isolated', () => {
+    expect(isolates('כמה זה 120 ÷ 6?')).toEqual(['120 : 6']);
+    // A whole board exercise stays one run, brackets and all.
+    expect(isolates('כמה זה 2 × (34 + 12 ÷ 4) − 120 ÷ 6?')).toEqual(['2 × (34 + 12 : 4) − 120 : 6']);
+    expect(renderToStaticMarkup(<MathText>{'כמה זה 120 ÷ 6?'}</MathText>)).not.toContain('÷');
   });
 });

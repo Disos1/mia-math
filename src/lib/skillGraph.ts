@@ -592,6 +592,30 @@ export const SKILL_GRAPH: Record<string, SkillNode> = {
     ],
   },
 
+  // ── Midterm 18 Dec 2026 — poster topics the book does not name ───────────
+  //
+  // Grade 3 on purpose: one-digit multiplication is grade-3 material that the
+  // grade-4 test asks for again, and a grade-3 skill is always repairable,
+  // wherever her class is in the book.
+  MULT_ONE_DIGIT: {
+    skill: 'MULT_ONE_DIGIT', grade: 3, strand: 'ARITH', taughtFrom: null,
+    prereqs: [
+      { skill: 'ARITH_MULT_6_9', kind: 'fluency',
+        why: 'בכפל במאונך כל עמודה היא עובדת כפל — צריך לזכור אותה מהר' },
+    ],
+  },
+  WORD_MULT_DIV: {
+    skill: 'WORD_MULT_DIV', grade: 4, strand: 'ARITH', taughtFrom: 'oct',
+    prereqs: [
+      { skill: 'ARITH_WORD_2STEP', kind: 'accuracy',
+        why: 'קודם מבינים מה השאלה מבקשת, ורק אז בוחרים כפל או חילוק' },
+    ],
+  },
+  MATH_INSIGHT: {
+    skill: 'MATH_INSIGHT', grade: 4, strand: 'ARITH', taughtFrom: 'oct',
+    prereqs: [],
+  },
+
   // ── Grade 4 — Phase B (the Jan–Mar convergence) ───────────────────────────
 
   ARITH_MULT_VERTICAL: {

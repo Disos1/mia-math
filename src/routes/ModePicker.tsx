@@ -1,11 +1,17 @@
 import { t } from '../i18n/t';
 import type { SessionMode } from '../types';
 import { ParentGate } from '../components/layout/ParentGate';
+import { MIDTERM_2026, activeExam, daysUntil, practiceTestOpen } from '../lib/exam/midterm';
 
 interface Props {
   onPick:       (mode: SessionMode) => void;
   onParent:     () => void;
   onTrophyRoom: () => void;
+  gender?:      'f' | 'm';
+  /** Opens the midterm practice test; the card shows only in its window. */
+  onPracticeTest?: () => void;
+  /** Test seam. */
+  now?:         string;
 }
 
 // Only the two bounded modes are offered: time (15 min) and quantity (20
@@ -17,13 +23,35 @@ const MODES: { id: SessionMode; icon: string; nameKey: string; descKey: string }
   { id: 'quantity', icon: '🎯', nameKey: 'mode_picker.quantity.name', descKey: 'mode_picker.quantity.desc' },
 ];
 
-export function ModePicker({ onPick, onParent, onTrophyRoom }: Props) {
-  const g = { gender: 'f' as const };
+export function ModePicker({ onPick, onParent, onTrophyRoom, gender = 'f', onPracticeTest, now }: Props) {
+  const g = { gender };
+  const nowIso = now ?? new Date().toISOString();
+  const exam = activeExam(nowIso, MIDTERM_2026);
+  const days = exam ? daysUntil(exam, nowIso) : null;
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-6 fade-in">
+      {exam && days !== null && (
+        <div className="mb-4 rounded-full bg-[#FFF3D6] border border-[#FFD78A] px-4 py-1.5 text-sm font-bold text-[#B8860B]">
+          {days === 0 ? t('exam.countdown_today', g) : t('exam.countdown', { ...g, days })}
+        </div>
+      )}
       <h2 className="text-3xl font-bold mb-2">{t('mode_picker.title', g)}</h2>
       <p className="text-lg text-gray-600 mb-8">{t('mode_picker.subtitle', g)}</p>
       <div className="flex flex-col gap-4 w-full max-w-md">
+        {exam && onPracticeTest && practiceTestOpen(exam, nowIso) && (
+          <button
+            onClick={onPracticeTest}
+            className="btn-shadow bg-white rounded-3xl p-5 text-right flex items-center gap-4
+              hover:scale-[1.02] transition-all active:scale-[0.98]"
+            style={{ border: '2px solid #C4A7E7' }}
+          >
+            <div className="text-5xl">📝</div>
+            <div>
+              <div className="text-xl font-bold">{t('exam.home_title', g)}</div>
+              <div className="text-md text-gray-600">{t('exam.home_desc', g)}</div>
+            </div>
+          </button>
+        )}
         {MODES.map(m => (
           <button
             key={m.id}

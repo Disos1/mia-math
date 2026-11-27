@@ -24,6 +24,7 @@
  */
 
 import type { PracticeItem, WorkedStep } from '../../../types';
+import { orderOpsLongItems } from './midterm';
 import { buildItem, pickFromCombos, type GenerateOpts } from '../shared';
 
 const fmt = (n: number) => n.toLocaleString('en-US');
@@ -1283,7 +1284,9 @@ export const generateMultByTens     = (o: GenerateOpts) => take(multByTens(), o)
 export const generateDivTensByDigit = (o: GenerateOpts) => take(divTensByDigit(), o);
 export const generateDivByTens      = (o: GenerateOpts) => take(divByTens(), o);
 export const generateMultDivLink    = (o: GenerateOpts) => take(multDivLink(), o);
-export const generateOrderOpsMult   = (o: GenerateOpts) => take(orderOpsMult(), o);
+// The class board (16 Nov 2026) used 3–4-step expressions; the long ones live
+// in midterm.ts and share this skill's pool.
+export const generateOrderOpsMult   = (o: GenerateOpts) => pickFromCombos([...orderOpsMult(), ...orderOpsLongItems()], o);
 export const generateZeroOne        = (o: GenerateOpts) => take(zeroOne(), o);
 export const generateMultTwoDigit   = (o: GenerateOpts) => take(multTwoDigit(), o);
 export const generateMultVertical   = (o: GenerateOpts) => take(multVertical(), o);

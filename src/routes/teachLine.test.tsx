@@ -38,7 +38,7 @@ describe('teachLine', () => {
   it('renders the whole equation, answer included, as one LTR run', () => {
     const { container } = render(<MathText>{teachLine('36 ÷ 9 = ?', 4)}</MathText>);
     const runs = [...container.querySelectorAll('bdi')].map(b => b.textContent);
-    expect(runs).toEqual(['36 ÷ 9 = 4']);
+    expect(runs).toEqual(['36 : 9 = 4']);   // division shown as her class writes it
   });
 });
 

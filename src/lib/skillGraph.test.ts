@@ -221,7 +221,7 @@ describe('unlocking', () => {
 
     expect(unlockedBy('ARITH_MULT_6_9').sort())
       .toEqual(['ARITH_DIV_LONG', 'ARITH_MULT_VERTICAL', 'DIV_ONE_DIGIT', 'DIV_TENS_BY_DIGIT',
-                'GEOM_AREA', 'MULT_BY_TENS', 'MULT_DIV_LINK', 'NUM_POWERS']);
+                'GEOM_AREA', 'MULT_BY_TENS', 'MULT_DIV_LINK', 'MULT_ONE_DIGIT', 'NUM_POWERS']);
   });
 
   it('now needs only place value to open large add/sub — she cleared regroup-zero', () => {

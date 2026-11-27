@@ -1,5 +1,24 @@
 {
   "parent.no_diagnostic": "{name} עדיין לא השלים אבחון.",
   "trophy_room.streak_one": "יום אחד ברצף! 🔥",
-  "trophy_room.streak_sub_one": "המשך כך!"
+  "trophy_room.streak_sub_one": "המשך כך!",
+  "exam.repair_why": "זה יהיה במבחן המחצית — בוא נתכונן 💪",
+  "exam.home_title": "מבחן ניסיון",
+  "exam.home_desc": "20 שאלות כמו במבחן המחצית",
+  "exam.countdown": "עוד {days} ימים למבחן המחצית",
+  "exam.countdown_today": "היום מבחן המחצית — בהצלחה! 🍀",
+  "exam.intro_title": "מבחן ניסיון",
+  "exam.intro_body": "20 שאלות מכל הנושאים של מבחן המחצית. בלי רמזים, כמו במבחן אמיתי — קרא כל שאלה בעיון. בסוף נעבור יחד על מה שלא הצליח.",
+  "exam.start": "מתחיל!",
+  "exam.back": "חזרה",
+  "exam.score": "ענית נכון על {correct} מתוך {total}",
+  "exam.perfect": "מושלם! כל התשובות נכונות 🎉",
+  "exam.review_cta": "בוא נעבור על הטעויות ({count})",
+  "exam.done": "סיום",
+  "exam.review_title": "פותרים יחד — טעות {current} מתוך {total}",
+  "exam.your_answer": "ענית: {answer}",
+  "exam.right_answer": "התשובה הנכונה: {answer}",
+  "exam.next": "הבא",
+  "exam.topic_row": "{title}: {correct}/{total}",
+  "exam.solve_together": "בוא נפתור יחד"
 }

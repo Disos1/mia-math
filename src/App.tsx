@@ -23,6 +23,7 @@ import { DiagnosticResults }  from './routes/DiagnosticResults';
 import { ModePicker }         from './routes/ModePicker';
 import { Session }            from './routes/Session';
 import { Parent }             from './routes/Parent';
+import { PracticeTest }       from './routes/PracticeTest';
 import { TrophyRoom }         from './routes/TrophyRoom';
 import { ModuleLocked }       from './routes/ModuleLocked';
 import { ParentLock }         from './routes/ParentLock';
@@ -39,6 +40,7 @@ type Screen =
   | 'diagResults'
   | 'modePicker'
   | 'session'
+  | 'practiceTest' // midterm practice test (מבחן ניסיון), until 18 Dec 2026
   | 'trophyRoom'
   | 'parent';
 
@@ -454,6 +456,21 @@ export default function App() {
             onPick={mode => { setSessionMode(mode); setScreen('session'); }}
             onParent={openParent}
             onTrophyRoom={() => setScreen('trophyRoom')}
+            gender={profile?.gender ?? 'f'}
+            onPracticeTest={() => setScreen('practiceTest')}
+          />
+        );
+
+      case 'practiceTest':
+        if (!profile) return null;
+        return (
+          <PracticeTest
+            profile={profile}
+            onDone={() => {
+              const fresh = loadProfile();
+              if (fresh) setProfile(fresh);
+              setScreen('modePicker');
+            }}
           />
         );
 
