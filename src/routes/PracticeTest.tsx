@@ -48,6 +48,7 @@ export function PracticeTest({ profile, onDone }: Props) {
   type Answer = { q: TestQuestion; answer: string | number; correct: boolean };
   /** The ref is the source of truth for writing; the state is what renders. */
   const answersRef = useRef<Answer[]>([]);
+  const answeredIndexRef = useRef(-1);
   const [answers, setAnswers] = useState<Answer[]>([]);
   const masteryRef = useRef<MasteryMap>(loadMasteryMap(profile.profileId));
   const ledgerRef  = useRef<AttemptLedger>(loadLedger(profile.profileId));
@@ -71,6 +72,9 @@ export function PracticeTest({ profile, onDone }: Props) {
   };
 
   const onAnswer = (answer: string | number, timeToAnswerMs: number) => {
+    // React has not necessarily rendered the locked item when a second tap arrives.
+    if (answeredIndexRef.current === index) return;
+    answeredIndexRef.current = index;
     const q = questions[index];
     const correct = answer === q.item.correct;
     const attempt: PracticeAttempt = {

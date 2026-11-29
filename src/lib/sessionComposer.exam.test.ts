@@ -140,6 +140,66 @@ describe('exam mode owns repair and review', () => {
     const repaired = new Set(plain.flatMap(s => phase(s, 'blocked_practice').map(p => p.item.skillCode)));
     expect([...repaired].some(s => !examSkills(MIDTERM_2026).includes(s))).toBe(true);
   });
+
+  it('keeps non-exam retention probes out of the review slots', () => {
+    const map = { ...LEARNER, ARITH_MULT_6_9: {
+      ...LEARNER.ARITH_MULT_6_9, needsRetentionProbe: true,
+      retentionProbeDueAt: '2024-11-01T00:00:00.000Z',
+    } };
+    const plan = composeSession({
+      profileId: 'p', gapProfile: GAP, masteryMap: map, mode: 'quantity', sessionsCompleted: 10,
+      rng: () => 0.5, now: NOW, targetGrade: 4, classPosition: POS, exam: EXAM,
+    });
+    const examSet = new Set(EXAM.skills);
+    for (const p of [...phase(plan, 'spaced_retrieval'), ...phase(plan, 'interleaved')]) {
+      expect(examSet.has(p.item.skillCode), p.item.skillCode).toBe(true);
+    }
+  });
+
+  it('does not fill spare exam retrieval slots from unrelated gaps', () => {
+    const map: MasteryMap = Object.fromEntries(Object.entries(LEARNER).map(([s, r]) => [s, {
+      ...r, lastPracticedAt: NOW,
+      needsRetentionProbe: s === 'GEOM_POLYGONS',
+      retentionProbeDueAt: s === 'GEOM_POLYGONS' ? '2024-11-01T00:00:00.000Z' : null,
+    }]));
+    const plan = composeSession({
+      profileId: 'p', gapProfile: GAP, masteryMap: map, mode: 'quantity', sessionsCompleted: 10,
+      rng: () => 0.5, now: NOW, targetGrade: 4, classPosition: POS, exam: EXAM,
+    });
+    for (const p of phase(plan, 'spaced_retrieval')) expect(EXAM.skills).toContain(p.item.skillCode);
+    expect(plan.plannedItems.length).toBe(plan.targetItems);
+  });
+
+  it('does not spend blocked slots on non-exam skills when all exam skills are secure', () => {
+    const map = { ...LEARNER, ...Object.fromEntries(EXAM.skills.map(s => rec(s, 'שליטה', 1, 30))) };
+    const plan = composeSession({
+      profileId: 'p', gapProfile: GAP, masteryMap: map, mode: 'quantity', sessionsCompleted: 10,
+      rng: () => 0.5, now: NOW, targetGrade: 4, classPosition: POS,
+      exam: { ...EXAM, repairOrder: [] },
+    });
+    const examSet = new Set(EXAM.skills);
+    for (const p of phase(plan, 'blocked_practice')) expect(examSet.has(p.item.skillCode), p.item.skillCode).toBe(true);
+    expect(phase(plan, 'new_material').length).toBeGreaterThan(0);
+    expect(plan.plannedItems.length).toBe(plan.targetItems);
+  });
+
+  it('composes a full session from an empty mastery map and ledger', () => {
+    const exam = { ...EXAM, repairOrder: examRepairOrder(MIDTERM_2026, {}) };
+    const plan = composeSession({
+      profileId: 'p', gapProfile: GAP, masteryMap: {}, mode: 'quantity', sessionsCompleted: 0,
+      rng: () => 0.5, now: NOW, targetGrade: 4, classPosition: POS, exam,
+    });
+    expect(plan.plannedItems.length).toBe(plan.targetItems);
+    expect(phase(plan, 'new_material').length).toBeGreaterThan(0);
+    for (const p of phase(plan, 'blocked_practice')) expect(exam.skills).toContain(p.item.skillCode);
+  });
+
+  it('does not lose blocked slots when the only repair skill is already new material', () => {
+    const current = phase(compose(10), 'new_material')[0].item.skillCode;
+    const plan = compose(10, { ...EXAM, repairOrder: [current] });
+    expect(plan.plannedItems.length).toBe(plan.targetItems);
+    for (const p of phase(plan, 'blocked_practice')) expect(EXAM.skills).toContain(p.item.skillCode);
+  });
 });
 
 describe('the exam calendar', () => {
@@ -190,5 +250,20 @@ describe('readiness', () => {
     expect(readyForHundred(topics, test(19))).toBe(true);
     expect(readyForHundred(topics, test(17))).toBe(false);
     expect(readyForHundred(topics, [])).toBe(false);
+  });
+});
+
+describe('exam mode keeps times-table practice', () => {
+  it('with no review due, a times-table gap still gets the retrieval slot: topics 3–6 rest on it', () => {
+    // Everything practised yesterday: no spaced review is due.
+    const rest: MasteryMap = Object.fromEntries(Object.entries(LEARNER)
+      .filter(([s]) => s !== 'ARITH_MULT_6_9')
+      .map(([s, r]) => [s, { ...r, lastPracticedAt: '2024-11-19T12:00:00.000Z' }]));
+    const gap = { ...GAP, strands: { ARITH: { status: 'בתהליך', activeErrors: ['ERR_MULT_FACT'] } } } as unknown as GapProfile;
+    const plan = composeSession({
+      profileId: 'p', gapProfile: gap, masteryMap: rest, mode: 'quantity', sessionsCompleted: 10,
+      rng: () => 0.5, now: NOW, targetGrade: 4, classPosition: POS, exam: EXAM,
+    });
+    expect(phase(plan, 'spaced_retrieval').some(p => p.item.skillCode === 'ARITH_MULT_6_9')).toBe(true);
   });
 });

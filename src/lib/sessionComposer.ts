@@ -410,6 +410,7 @@ export function composeSession(args: ComposeArgs): SessionPlan {
   const secondNew      = frontier
     ? ring.find(s => s !== firstGap && strandOf.get(s) !== strandOf.get(firstGap ?? '')) ?? null
     : null;
+  const examRepairPicks = examRepair.filter(s => s !== firstGap && s !== secondNew).slice(0, 2);
   const secondGap      = prereqPool.find(s => s !== firstGap) ?? examRepair.find(s => s !== firstGap) ?? null;
   const thirdGap       = prereqPool.find(s => s !== firstGap && s !== secondGap) ?? null;
   const hasMultFactGap =
@@ -442,7 +443,8 @@ export function composeSession(args: ComposeArgs): SessionPlan {
   // that the composer extends later.
 
   const masteredPool = masteredSkills(args.masteryMap);
-  const dueProbes    = probesDue(args.masteryMap, now);
+  const examMastered = masteredPool.filter(s => examSet.has(s));
+  const dueProbes    = probesDue(args.masteryMap, now).filter(s => !args.exam || examSet.has(s));
   // Spaced retrieval is for what has had time to fade. A mastered skill seen in
   // the last few days is not due — reviewing it again is repetition, not
   // spacing. Repeatedly selecting a recently mastered skill crowds out work
@@ -451,15 +453,18 @@ export function composeSession(args: ComposeArgs): SessionPlan {
     && Date.parse(now) - Date.parse(args.masteryMap[s]?.lastPracticedAt ?? '1970-01-01') >= SPACING_MIN_DAYS * DAY_MS);
   // Before a test, review what is on it: mastered test skills that are due.
   const dueSpacedExam = dueSpacedAll.filter(s => examSet.has(s));
-  const dueSpaced = dueSpacedExam.length > 0 ? dueSpacedExam : dueSpacedAll;
+  const dueSpaced = args.exam ? dueSpacedExam : dueSpacedAll;
+  // Times tables underlie test topics 3–6, so a fact gap keeps its retrieval
+  // slot in exam mode too.
+  const factRetrieval = hasMultFactGap;
 
   const sizes = computeBlockSizes(targetItems, {
     isFirstSession,
     hasGap:       firstGap !== null,
     hasSecondGap: secondGap !== null,
-    hasMultFact:  hasMultFactGap,
+    hasMultFact:  factRetrieval,
     hasStrength:  strengthPool.length > 0,
-    hasMastered:  masteredPool.length > 0 || dueProbes.length > 0,
+    hasMastered:  (args.exam ? examMastered : masteredPool).length > 0 || dueProbes.length > 0,
     hasDueRetrieval: dueProbes.length > 0 || dueSpaced.length > 0,
   });
 
@@ -478,6 +483,19 @@ export function composeSession(args: ComposeArgs): SessionPlan {
         `Working budget ${working} split ${sizes.newMaterial} current-grade / ${sizes.blocked} prerequisite`,
       );
     }
+  }
+  // A due exam probe needs at most two items. If no other exam skill is due,
+  // return the unused retrieval budget to the class unit.
+  if (args.exam && dueSpaced.length === 0 && !factRetrieval) {
+    const probeItems = Math.min(sizes.retrieval, dueProbes.slice(0, 2).length * 2);
+    sizes.newMaterial += sizes.retrieval - probeItems;
+    sizes.retrieval = probeItems;
+  }
+  // If every exam repair is secure or already covered as new material, give
+  // those working items back to the class unit instead of using unrelated gaps.
+  if (args.exam && examRepairPicks.length === 0) {
+    sizes.newMaterial += sizes.blocked;
+    sizes.blocked = 0;
   }
   reasoning.push(
     `Block sizes: warmup=${sizes.warmup}, new=${sizes.newMaterial}, blocked=${sizes.blocked}, ` +
@@ -562,14 +580,13 @@ export function composeSession(args: ComposeArgs): SessionPlan {
   // 3. Blocked practice — in a dual-track session this is the prerequisite
   //    stream: the specific thing standing between her and today's grade-level
   //    work, presented as equipment for it rather than as going backwards.
-  if (sizes.blocked > 0 && examRepair.length > 0) {
+  if (sizes.blocked > 0 && examRepairPicks.length > 0) {
     // Two test skills per session: the first pair of the exam order (one she
     // has hardly tried, one she gets wrong). The order is rebuilt from her
     // answers at the start of every session, so what she just practised
     // steps back and the next comes forward.
-    const pool   = examRepair.filter(s => s !== firstGap && s !== secondNew);
-    const picks  = pool.slice(0, 2);
-    reasoning.push(`Exam repair: [${picks.join(',')}] from [${pool.slice(0, 6).join(',')}]`);
+    const picks = examRepairPicks;
+    reasoning.push(`Exam repair: [${picks.join(',')}]`);
     const first = Math.ceil(sizes.blocked / picks.length);
     picks.forEach((skill, i) => {
       const count = i === 0 ? first : sizes.blocked - first;
@@ -585,7 +602,7 @@ export function composeSession(args: ComposeArgs): SessionPlan {
       }
       plan.push(...block.map(p => ({ ...p, track: 'prerequisite' as const, prereqWhy: args.exam!.why })));
     });
-  } else if (sizes.blocked > 0) {
+  } else if (sizes.blocked > 0 && !args.exam) {
     // Must differ from the new-material skill, or the "two tracks" collapse into
     // one skill filling the whole session.
     // Book-aligned: rotate over the four most urgent repairs (graph blockers,
@@ -659,7 +676,7 @@ export function composeSession(args: ComposeArgs): SessionPlan {
       const spacedSkill = [...dueSpaced]
         .sort((a, b) =>
           (args.masteryMap[a]?.lastPracticedAt ?? '').localeCompare(args.masteryMap[b]?.lastPracticedAt ?? ''))[0]
-        ?? (hasMultFactGap ? 'ARITH_MULT_6_9' : (thirdGap ?? firstGap));
+          ?? (factRetrieval ? 'ARITH_MULT_6_9' : args.exam ? dueProbes[0] : (thirdGap ?? firstGap));
       if (spacedSkill) {
         plan.push(...pickItems(spacedSkill, 'abstract', retrievalBudget, 'spaced_retrieval', plan.length, rng, usedIds, recentIds));
       }
@@ -671,15 +688,17 @@ export function composeSession(args: ComposeArgs): SessionPlan {
   //    found the old fallback served her hardest gap here). No mastered skills →
   //    the budget flows back into blocked practice on the top gap.
   if (sizes.interleaved > 0) {
-    const examMastered = masteredPool.filter(s => examSet.has(s));
     // Rotated per session so every mastered test topic comes round, not just
     // the first four in the list.
-    const mixPool = examMastered.length >= 2 ? rotate(examMastered, args.sessionsCompleted * 2) : masteredPool;
+    const mixPool = args.exam ? rotate(examMastered, args.sessionsCompleted * 2) : masteredPool;
     if (mixPool.length > 0) {
       plan.push(...pickInterleaved(mixPool, sizes.interleaved, plan.length, rng, usedIds, recentIds));
-    } else if (firstGap) {
-      plan.push(...pickItems(firstGap, layerFor(firstGap), sizes.interleaved, 'blocked_practice', plan.length, rng, usedIds, recentIds));
-      reasoning.push('No mastered skills yet — interleaved budget reallocated to blocked practice');
+    } else {
+      const fallback = args.exam ? examRepairPicks[0] ?? args.exam.skills.find(s => SKILLS_WITH_PRACTICE.includes(s)) : firstGap;
+      if (fallback) {
+        plan.push(...pickItems(fallback, layerFor(fallback), sizes.interleaved, 'blocked_practice', plan.length, rng, usedIds, recentIds));
+        reasoning.push('No mastered skills yet — interleaved budget reallocated to blocked practice');
+      }
     }
   }
 

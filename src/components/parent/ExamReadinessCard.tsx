@@ -6,12 +6,12 @@
  * ≥ 90% AND every part of the topic tried; "ready for 100" needs all eight
  * green AND the last practice test at 19/20 or better. See lib/exam/midterm.ts.
  */
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { SessionRecord } from '../../types';
 import type { AttemptLedger } from '../../lib/masteryTracker';
 import { t, type Gender, type LocaleKey } from '../../i18n/t';
 import {
-  MIDTERM_2026, activeExam, daysUntil, topicReadiness, practiceTestResults, readyForHundred,
+  MIDTERM_2026, activeExam, daysUntil, israelDay, practiceTestOpen, topicReadiness, practiceTestResults, readyForHundred,
   type Readiness,
 } from '../../lib/exam/midterm';
 
@@ -20,22 +20,29 @@ const COLOR: Record<Readiness, string> = {
 };
 
 const dayMonth = (iso: string) => {
-  const d = new Date(iso);
-  return `${d.getDate()}.${d.getMonth() + 1}`;
+  const [, month, day] = israelDay(iso.length === 10 ? `${iso}T12:00:00Z` : iso).split('-');
+  return `${Number(day)}.${Number(month)}`;
 };
 
-export function ExamReadinessCard({ ledger, records, gender, now = new Date().toISOString() }: {
+export function ExamReadinessCard({ ledger, records, gender, now }: {
   ledger:  AttemptLedger;
   records: SessionRecord[];
   gender:  Gender;
   now?:    string;
 }) {
-  const exam = activeExam(now, MIDTERM_2026);
+  const [liveNow, setLiveNow] = useState(() => new Date().toISOString());
+  useEffect(() => {
+    if (now !== undefined) return;
+    const timer = setInterval(() => setLiveNow(new Date().toISOString()), 30_000);
+    return () => clearInterval(timer);
+  }, [now]);
+  const nowIso = now ?? liveNow;
+  const exam = activeExam(nowIso, MIDTERM_2026);
   const topics = useMemo(() => (exam ? topicReadiness(exam, ledger) : []), [exam, ledger]);
   const tests = useMemo(() => practiceTestResults(records), [records]);
   if (!exam) return null;
 
-  const days = daysUntil(exam, now);
+  const days = daysUntil(exam, nowIso);
   const greens = topics.filter(x => x.status === 'green').length;
   const ready = readyForHundred(topics, tests);
   // Parent-facing, but about the child: verbs follow the child's gender.
@@ -46,7 +53,7 @@ export function ExamReadinessCard({ ledger, records, gender, now = new Date().to
   return (
     <div className="bg-white card-shadow rounded-3xl p-5" style={{ borderTop: `4px solid ${ready ? '#16A34A' : '#7C3AED'}` }}>
       <div className="text-sm font-bold text-[#2D3047]">
-        📝 מוכנות למבחן המחצית · {dayMonth(`${exam.date}T12:00:00`)}
+        📝 מוכנות למבחן המחצית · {dayMonth(exam.date)}
         <span className="text-gray-500 font-medium"> · {days === 0 ? 'היום' : `עוד ${days} ימים`}</span>
       </div>
 
@@ -75,8 +82,8 @@ export function ExamReadinessCard({ ledger, records, gender, now = new Date().to
         <div className="font-semibold mb-1">מבחני ניסיון</div>
         {tests.length === 0 ? (
           <div className="text-gray-600">
-            {Date.parse(now) < Date.parse(`${exam.practiceFrom}T00:00:00+02:00`)
-              ? `ייפתח ${toHer} במסך הבית ב-${dayMonth(`${exam.practiceFrom}T12:00:00`)}.`
+            {!practiceTestOpen(exam, nowIso)
+              ? `ייפתח ${toHer} במסך הבית ב-${dayMonth(exam.practiceFrom)}.`
               : `פתוח במסך הבית — ${she} עוד לא ${did} מבחן ניסיון.`}
           </div>
         ) : tests.map((r, i) => (

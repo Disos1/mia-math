@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { t } from '../i18n/t';
 import type { SessionMode } from '../types';
 import { ParentGate } from '../components/layout/ParentGate';
@@ -25,7 +26,13 @@ const MODES: { id: SessionMode; icon: string; nameKey: string; descKey: string }
 
 export function ModePicker({ onPick, onParent, onTrophyRoom, gender = 'f', onPracticeTest, now }: Props) {
   const g = { gender };
-  const nowIso = now ?? new Date().toISOString();
+  const [liveNow, setLiveNow] = useState(() => new Date().toISOString());
+  useEffect(() => {
+    if (now !== undefined) return;
+    const timer = setInterval(() => setLiveNow(new Date().toISOString()), 30_000);
+    return () => clearInterval(timer);
+  }, [now]);
+  const nowIso = now ?? liveNow;
   const exam = activeExam(nowIso, MIDTERM_2026);
   const days = exam ? daysUntil(exam, nowIso) : null;
   return (
@@ -40,7 +47,9 @@ export function ModePicker({ onPick, onParent, onTrophyRoom, gender = 'f', onPra
       <div className="flex flex-col gap-4 w-full max-w-md">
         {exam && onPracticeTest && practiceTestOpen(exam, nowIso) && (
           <button
-            onClick={onPracticeTest}
+            onClick={() => {
+              if (practiceTestOpen(exam, now ?? new Date().toISOString())) onPracticeTest();
+            }}
             className="btn-shadow bg-white rounded-3xl p-5 text-right flex items-center gap-4
               hover:scale-[1.02] transition-all active:scale-[0.98]"
             style={{ border: '2px solid #C4A7E7' }}
