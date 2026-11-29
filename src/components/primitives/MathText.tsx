@@ -12,7 +12,7 @@ import React from 'react';
  *   <MathText>{item.question}</MathText>
  *
  * It detects runs of: operand [op operand]+
- * where operand ∈ { number, ? }  (the ? lets missing-factor equations like
+ * where operand ∈ { number (possibly with a hidden digit _), ? }  (the ? lets missing-factor equations like
  * "7 × ? = 42" or "? × 6 = 42" stay left-to-right instead of being reordered
  * by the RTL bidi algorithm into "42 × ? = 7")
  * and op ∈ { + − - × ÷ = < > / }
@@ -30,9 +30,9 @@ import React from 'react';
 export const DIV_SIGN = ':';
 const showDiv = (s: string) => s.replace(/÷/g, DIV_SIGN);
 
-/** A number may carry thousands groups ("1,000,000") and a power written as a
- *  superscript ("2³", topic 12 of the mult/div book) — both stay inside it. */
-const OPERAND = String.raw`(?:\d+(?:[.,]\d+)*[⁰¹²³⁴⁵⁶⁷⁸⁹]*|\?)`;
+/** A number may carry thousands groups ("1,000,000"), a hidden digit ("4_7"),
+ *  and a superscript power ("2³") — all stay inside the same operand. */
+const OPERAND = String.raw`(?:[\d_]+(?:[.,][\d_]+)*[⁰¹²³⁴⁵⁶⁷⁸⁹]*|\?)`;
 /** A mixed number: whole part, space, fraction — "2 1/3". Must isolate as ONE
  *  run, or RTL puts the whole number on the wrong side of its fraction. */
 const MIXED = String.raw`\d+\s+\d+\s*/\s*\d+`;

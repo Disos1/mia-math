@@ -67,6 +67,13 @@ describe('MathText', () => {
     expect(isolates('86,774 + ? = 183,696. מה המחובר החסר?')).toEqual(['86,774 + ? = 183,696']);
   });
 
+  it('keeps a hidden digit and the whole equation in one isolate', () => {
+    for (const expr of ['4_7 + 236 = 693', '_47 − 23 = 124', '12_ × 3 = 369',
+      '34_,107 + 23 = 345,130', '345,_07 − 23 = 345,084']) {
+      expect(isolates(`בתרגיל בטור ${expr} חסרה ספרה אחת. מהי הספרה החסרה?`)).toEqual([expr]);
+    }
+  });
+
   it('shows division as ":" (her class writes 120:6) and keeps it isolated', () => {
     expect(isolates('כמה זה 120 ÷ 6?')).toEqual(['120 : 6']);
     // A whole board exercise stays one run, brackets and all.

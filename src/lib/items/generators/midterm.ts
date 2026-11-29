@@ -369,6 +369,41 @@ function* wordMultDiv(): Generator<PracticeItem> {
 
 const MI = 'MATH_INSIGHT';
 
+/** Hide one digit of the first operand; inverse operations recover it in two rungs. */
+function* missingDigitItems(a: number, b: number, op: '+' | '−' | '×'): Generator<PracticeItem> {
+  const solve = (n: number) => op === '+' ? n + b : op === '−' ? n - b : n * b;
+  const result = solve(a);
+  const tag = op === '+' ? 'add' : op === '−' ? 'sub' : 'mult';
+  const places = ['אחדות', 'עשרות', 'מאות', 'אלפים', 'עשרות אלפים', 'מאות אלפים'];
+  const inverse = op === '+' ? '−' : op === '−' ? '+' : '÷';
+  const explanation = op === '+' ? 'מהסכום מחסרים את המחובר הידוע'
+    : op === '−' ? 'להפרש מוסיפים את המספר שחיסרנו'
+    : 'את המכפלה מחלקים בגורם הידוע';
+
+  for (let pos = 0; pos < String(a).length; pos++) {
+    // Keep the same thousands grouping as every other exercise, even at the blank.
+    let index = 0;
+    const masked = fmt(a).replace(/\d/g, digit => index++ === pos ? '_' : digit);
+    const valid: number[] = [];
+    for (let digit = 0; digit <= 9; digit++) {
+      const candidate = Number(masked.replace('_', String(digit)).replace(/,/g, ''));
+      if (solve(candidate) === result) valid.push(digit);
+    }
+    // Check the actual displayed equation, not just the original hidden digit.
+    if (valid.length !== 1) continue;
+    yield buildItem({
+      itemId: `G_MI_DIGIT_${tag}_${a}_${b}_${pos}`, skillCode: MI,
+      question: `בתרגיל בטור ${masked} ${op} ${fmt(b)} = ${fmt(result)} חסרה ספרה אחת. מהי הספרה החסרה?`,
+      correct: valid[0], signature: null, signatureCode: null,
+      distractors: [], cpaLayer: 'abstract', difficulty: 3, answerMode: 'keypad', rng: () => 0.5,
+      steps: [
+        { text: `קודם מוצאים את המספר השלם: ${explanation}. ${fmt(result)} ${inverse} ${fmt(b)} = ?`, answer: a },
+        { text: `המספר השלם הוא ${fmt(a)}. איזו ספרה נמצאת במקום ה${places[String(a).length - pos - 1]}?`, answer: valid[0] },
+      ],
+    });
+  }
+}
+
 function* mathInsight(): Generator<PracticeItem> {
   // (a) Is this answer reasonable? Estimate, don't compute.
   for (let a = 23; a <= 98; a += 5) {
@@ -479,6 +514,42 @@ function* mathInsight(): Generator<PracticeItem> {
         steps: [
           { text: `${a} בערך ${Math.round(a / 100) * 100}.` },
           { text: `${Math.round(a / 100) * 100} × ${b} = ${fmt(r)}.` },
+        ],
+      });
+    }
+  }
+
+  // (f) Missing digit: addition/subtraction through six digits, and 2–3 × 1 digits.
+  for (let a = 107; a <= 987; a += 40) {
+    const b = 23 + (a - 107) / 4;
+    for (const offset of [0, 12_000, 345_000]) {
+      yield* missingDigitItems(a + offset, b, '+');
+      yield* missingDigitItems(a + offset, b, '−');
+    }
+  }
+  for (const [start, end, step] of [[12, 98, 7], [103, 999, 41]]) {
+    for (let a = start; a <= end; a += step) {
+      for (let b = 2; b <= 9; b += 3) yield* missingDigitItems(a, b, '×');
+    }
+  }
+
+  // (g) Find the mistake: the tens row was written without its place-holder zero.
+  for (let a = 12; a <= 98; a += 2) {
+    for (let b = 12; b <= 96; b += 7) {
+      const ones = b % 10, tens = Math.floor(b / 10);
+      // A round multiplier (40) has a zero first row: not a real 2×2 column exercise.
+      if (ones === 0) continue;
+      const first = a * ones, unshifted = a * tens, second = unshifted * 10;
+      const wrong = first + unshifted;
+      yield buildItem({
+        itemId: `G_MI_ZERO_${a}_${b}`, skillCode: MI,
+        question: `דני פתר בטור ${a} × ${b}. הוא כתב את שתי המכפלות החלקיות וחיבר: ${fmt(first)} + ${fmt(unshifted)} = ${fmt(wrong)}. מה התוצאה הנכונה?`,
+        correct: a * b, signature: wrong, signatureCode: 'ERR_MULT_PLACEHOLDER',
+        distractors: [], cpaLayer: 'abstract', difficulty: 3, answerMode: 'keypad', rng: () => 0.5,
+        steps: [
+          { text: `בשורה הראשונה כופלים באחדות: ${a} × ${ones} = ?`, answer: first },
+          { text: `בשורה השנייה כופלים בעשרות. ${tens} עשרות הן ${tens * 10}, ולכן צריך אפס שומר מקום: ${a} × ${tens * 10} = ?`, answer: second },
+          { text: `מחברים את שתי המכפלות החלקיות: ${fmt(first)} + ${fmt(second)} = ?`, answer: a * b },
         ],
       });
     }
