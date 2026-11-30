@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import {
-  confirmParentCode, parentEmail, pinStatus, sendParentCode, setPin, verifyPin,
+  confirmParentCode, freshlySignedIn, parentEmail, pinStatus, sendParentCode, setPin, verifyPin,
 } from '../lib/parentPin';
 
 /**
@@ -9,6 +9,9 @@ import {
  *  - PIN set   → ask for it every time the parent screen opens. The server checks it,
  *                and 5 wrong tries lock it for 15 minutes.
  *  - No PIN    → set one, after an email code (so a child cannot set it first).
+ *                If this session began with an email code a few minutes ago, that
+ *                code counts (the server agrees): Supabase sends one code a minute,
+ *                so asking for a second right after sign-in would fail.
  *  - Forgot / locked / server down → email code. A correct code always opens the
  *                screen, so a parent can never be locked out of their own account.
  *
@@ -45,6 +48,7 @@ export function ParentLock({ onBack, children }: Props) {
     if (!st)              return [em, { s: 'error' }];
     if (st.lockedUntil)   return [em, { s: 'locked', until: st.lockedUntil }];
     if (st.hasPin)        return [em, { s: 'pin' }];
+    if (await freshlySignedIn()) return [em, { s: 'newPin' }];
     return [em, { s: 'askCode', reason: 'setup' }];
   };
 
@@ -83,7 +87,7 @@ export function ParentLock({ onBack, children }: Props) {
     const ok = await sendParentCode(email);
     setBusy(false);
     if (ok) go({ s: 'enterCode', reason });
-    else setError('לא הצלחנו לשלוח מייל. נסו שוב בעוד כמה דקות.');
+    else setError('לא הצלחנו לשלוח מייל. חכו דקה ונסו שוב.');
   };
 
   const submitCode = async (code: string) => {

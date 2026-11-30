@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 const m = vi.hoisted(() => ({
   pinStatus: vi.fn(), verifyPin: vi.fn(), setPin: vi.fn(),
   parentEmail: vi.fn(), sendParentCode: vi.fn(), confirmParentCode: vi.fn(),
+  freshlySignedIn: vi.fn(),
 }));
 vi.mock('../lib/parentPin', () => m);
 
@@ -13,8 +14,9 @@ import { ParentLock } from './ParentLock';
 afterEach(() => { cleanup(); Object.values(m).forEach(f => f.mockReset()); });
 
 const SECRET = 'parent screen content';
-function mount() {
+function mount({ fresh = false } = {}) {
   m.parentEmail.mockResolvedValue('parent@example.com');
+  m.freshlySignedIn.mockResolvedValue(fresh);
   render(<ParentLock onBack={() => {}}><div>{SECRET}</div></ParentLock>);
 }
 const type = (label: string, v: string) => fireEvent.change(screen.getByLabelText(label), { target: { value: v } });
@@ -104,5 +106,43 @@ describe('ParentLock', () => {
     expect(await screen.findByText(/קוד שגוי או פג תוקף/)).toBeTruthy();
     expect(screen.queryByText(SECRET)).toBeNull();
     expect(m.setPin).not.toHaveBeenCalled();
+  });
+
+  it('first visit right after an email-code sign-in: straight to the new PIN, no second code', async () => {
+    m.pinStatus.mockResolvedValue({ hasPin: false, lockedUntil: null });
+    m.setPin.mockResolvedValue({ kind: 'ok' });
+    mount({ fresh: true });
+    type(await screen.findByLabelText('קוד הורים חדש').then(() => 'קוד הורים חדש'), '2580');
+    type(await screen.findByLabelText('אישור קוד הורים').then(() => 'אישור קוד הורים'), '2580');
+    expect(await screen.findByText(SECRET)).toBeTruthy();
+    expect(m.sendParentCode).not.toHaveBeenCalled();
+    expect(m.setPin).toHaveBeenCalledWith('2580');
+  });
+
+  it('if the server says the sign-in is too old after all, it asks for an email code', async () => {
+    m.pinStatus.mockResolvedValue({ hasPin: false, lockedUntil: null });
+    m.setPin.mockResolvedValue({ kind: 'needs_code' });
+    mount({ fresh: true });
+    type(await screen.findByLabelText('קוד הורים חדש').then(() => 'קוד הורים חדש'), '2580');
+    type(await screen.findByLabelText('אישור קוד הורים').then(() => 'אישור קוד הורים'), '2580');
+    expect(await screen.findByText('שלחו לי קוד למייל')).toBeTruthy();
+    expect(screen.queryByText(SECRET)).toBeNull();
+  });
+
+  it('a PIN already set is still asked for, and "forgot" still needs an email code, even right after sign-in', async () => {
+    m.pinStatus.mockResolvedValue({ hasPin: true, lockedUntil: null });
+    mount({ fresh: true });
+    await screen.findByLabelText('קוד הורים');
+    fireEvent.click(screen.getByText('שכחתי את הקוד'));
+    expect(await screen.findByText('שלחו לי קוד למייל')).toBeTruthy();
+    expect(screen.queryByLabelText('קוד הורים חדש')).toBeNull();
+  });
+
+  it('a failed send says to wait a minute', async () => {
+    m.pinStatus.mockResolvedValue({ hasPin: false, lockedUntil: null });
+    m.sendParentCode.mockResolvedValue(false);
+    mount();
+    fireEvent.click(await screen.findByText('שלחו לי קוד למייל'));
+    expect(await screen.findByText(/חכו דקה ונסו שוב/)).toBeTruthy();
   });
 });

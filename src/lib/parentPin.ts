@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { jwtPayload, signedInRecently } from '../../supabase/functions/parent-pin/rules';
 
 /**
  * Client for the parent-pin Edge Function (MiaMath_Platform_Plan.md §3.4).
@@ -64,6 +65,25 @@ export const setPin    = async (pin: string) => interpretSet(await call({ action
 export async function parentEmail(): Promise<string | null> {
   const { data } = await supabase.auth.getSession();
   return data.session?.user.email ?? null;
+}
+
+/** Seconds of the server's 10-minute window kept back, so the PIN can still be typed twice in time. */
+export const FRESH_MARGIN_SECS = 2 * 60;
+
+/**
+ * True when this session itself began with an email code a few minutes ago
+ * (the JWT's `amr`). The server accepts that sign-in for setting the PIN, so
+ * the first-time setup can skip a second code: Supabase allows only one code
+ * a minute, and asking again right after sign-in fails. The server still decides.
+ */
+export function freshFromToken(accessToken: string | undefined, nowSecs: number): boolean {
+  if (!accessToken) return false;
+  return signedInRecently(jwtPayload(accessToken).amr, nowSecs + FRESH_MARGIN_SECS);
+}
+
+export async function freshlySignedIn(): Promise<boolean> {
+  const { data } = await supabase.auth.getSession();
+  return freshFromToken(data.session?.access_token, Math.floor(Date.now() / 1000));
 }
 
 /** Send a sign-in code to the signed-in parent's own address (never creates an account). */

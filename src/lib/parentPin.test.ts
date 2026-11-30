@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 vi.mock('./supabase', () => ({ supabase: {} }));
-import { interpretSet, interpretVerify } from './parentPin';
+import { freshFromToken, interpretSet, interpretVerify } from './parentPin';
 
 describe('reading parent-pin replies', () => {
   it('verify', () => {
@@ -15,5 +15,18 @@ describe('reading parent-pin replies', () => {
     expect(interpretSet({ status: 403, data: { error: 'needs_fresh_code' } })).toEqual({ kind: 'needs_code' });
     expect(interpretSet({ status: 400, data: { error: 'too_simple' } })).toEqual({ kind: 'too_simple' });
     expect(interpretSet({ status: 401, data: { error: 'unauthorized' } })).toEqual({ kind: 'error' });
+  });
+
+  it('reads a recent email-code sign-in from the token, keeping a 2-minute margin', () => {
+    const now = 1_800_000_000;
+    const tok = (amr: unknown) =>
+      `h.${btoa(JSON.stringify({ sub: 'x', amr })).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_')}.s`;
+    expect(freshFromToken(tok([{ method: 'otp', timestamp: now - 10 }]), now)).toBe(true);
+    expect(freshFromToken(tok([{ method: 'otp', timestamp: now - 7 * 60 }]), now)).toBe(true);
+    expect(freshFromToken(tok([{ method: 'otp', timestamp: now - 9 * 60 }]), now)).toBe(false);
+    expect(freshFromToken(tok([{ method: 'password', timestamp: now }]), now)).toBe(false);
+    expect(freshFromToken(tok(undefined), now)).toBe(false);
+    expect(freshFromToken('garbage', now)).toBe(false);
+    expect(freshFromToken(undefined, now)).toBe(false);
   });
 });
