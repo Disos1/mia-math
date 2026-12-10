@@ -80,16 +80,11 @@ describe('daily email distinguishes zero correct from no attempts', () => {
   });
 });
 
-describe('daily email English exam-prep section', () => {
-  const row = { report_day: '2024-01-10', summary: {
-    day: '2024-01-10', words: { total: 64, sure: 30, once: 30, learning: 4, unseen: 0 }, hard: ['scissors'],
-    today: { minutes: 25, sessions: 1, scored: 50, correct: 45, stars: 3 }, mock: null,
-    banks: { sentences: [10, 48], rules: [5, 23], decode: [0, 64] }, build: 't' } };
-  it('appears in the real email only when a report row is passed', () => {
-    const withIt = buildEmail('Test learner', [], [], [], null, null, [], '2024-01-10', row).html;
-    const without = buildEmail('Test learner', [], [], [], null, null, [], '2024-01-10').html;
-    expect(withIt).toContain('אנגלית — הכנה למבחן');
-    expect(withIt).toContain('60/64');
-    expect(without).not.toContain('אנגלית');
+describe('daily email English exam-prep section (dropped Dec 2026)', () => {
+  // The Mia English app covered only the 23 Nov 2026 unit test, so its numbers
+  // no longer describe her English progress; the email no longer shows them.
+  it('is not in the email', () => {
+    const { html } = buildEmail('Test learner', [], [], [], null, null, [], '2024-01-10');
+    expect(html).not.toContain('אנגלית');
   });
 });

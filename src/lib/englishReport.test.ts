@@ -89,10 +89,9 @@ describe('english section of the daily email', () => {
 });
 
 describe('seams', () => {
-  it('the email reads english_reports and passes the row into buildEmail', () => {
-    expect(emailSource).toContain(".from('english_reports')");
-    expect(emailSource).toContain('englishRow ?? null');
-    expect(emailSource).toContain('${englishSection(englishRow, reportDate)}');
+  it('the email no longer reads or shows english_reports (dropped Dec 2026)', () => {
+    expect(emailSource).not.toContain('english_reports');
+    expect(emailSource).not.toContain('englishSection');
   });
 
   it('the receiver authenticates by key hash and stores the sanitized summary', () => {

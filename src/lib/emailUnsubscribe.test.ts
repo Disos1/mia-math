@@ -52,8 +52,8 @@ describe('unsubscribe link and headers', () => {
 
 describe('email wording follows the learner gender', () => {
   it('summary subject', () => {
-    const f = buildEmail('נועה', [], [{ items_answered: 3 }], [], null, null, [], '2026-11-24', null, 'f');
-    const m = buildEmail('יואב', [], [{ items_answered: 3 }], [], null, null, [], '2026-11-24', null, 'm');
+    const f = buildEmail('נועה', [], [{ items_answered: 3 }], [], null, null, [], '2026-11-24', 'f');
+    const m = buildEmail('יואב', [], [{ items_answered: 3 }], [], null, null, [], '2026-11-24', 'm');
     expect(f.subject).toContain('נועה תרגלה');
     expect(m.subject).toContain('יואב תרגל ');
   });
