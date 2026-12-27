@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>גיבוי התקדמות במכשיר</title>
+<style>body{font:18px system-ui;max-width:620px;margin:32px auto;padding:20px;line-height:1.7;color:#17213b;background:#f7f9fc}button,select{font:inherit;padding:12px;margin:8px 0;border:1px solid #50648c;border-radius:8px}button{background:#243f77;color:white}p{margin:18px 0}#status{white-space:pre-wrap}</style>
+</head>
+<body>
+<h1>גיבוי התקדמות במכשיר</h1>
+<p>יש לפתוח את הקישור באתר התרגול המקורי, בלשונית חדשה בכרום הרגיל שבו מתרגלים, בנפרד בטלפון ובטאבלט. קובץ HTML שהורד למכשיר או אתר חדש אינם יכולים לקרוא את הנתונים באתר המקורי. לפני הגיבוי, השאירו את התרגול פתוח אך הפסיקו לענות על שאלות.</p>
+<p>הכפתור שומר קובץ במכשיר בלבד. הוא אינו שולח מידע, משנה התקדמות או מוחק דבר. הקובץ מכיל מידע אישי על הלמידה: שמרו אותו במקום פרטי ואל תפרסמו אותו.</p>
+<label for="device">מאיזה מכשיר הגיבוי?</label><br>
+<select id="device"><option value="phone">טלפון</option><option value="tablet">טאבלט</option></select><br>
+<button id="export" type="button">שמירת גיבוי במכשיר</button>
+<p id="status" role="status" aria-live="polite"></p>
+<p>אחרי ההורדה, בדקו שהקובץ מופיע בהורדות של כרום. אין למחוק נתוני גלישה, לאפס את האפליקציה או למחוק את הקובץ המקורי. הגיבוי אינו מעביר את המידע לאתר חדש בפני עצמו.</p>
+<script>
+'use strict';
+// Explicit app-owned allowlist. Never export Supabase credentials, arbitrary
+// origin storage, cookies, or data belonging to other apps on this origin.
+function learningStorageKey(key) {
+  return key === 'mia_profile' || key === 'mia_auth_owner' ||
+    /^mia_(?:mastery|ledger|sessions|attempts|mastered_hw|live_session|cpa_memory|class_position)::[^:]+$/.test(key) ||
+    /^mia_math::recent_items::[^:]+$/.test(key);
+}
+function readLearningEntries(storage) {
+  const entries = {};
+  for (let i = 0; i < storage.length; i++) {
+    const key = storage.key(i);
+    if (!key || !learningStorageKey(key)) continue;
+    const raw = storage.getItem(key);
+    if (raw === null) throw new Error('Storage changed; retry with practice paused.');
+    entries[key] = raw; // Preserve exact bytes, including legacy/corrupt records.
+  }
+  return Object.fromEntries(Object.entries(entries).sort(([a], [b]) => a.localeCompare(b)));
+}
+function captureLearningBackup(storage, origin, device, exportedAt) {
+  const entries = readLearningEntries(storage);
+  if (JSON.stringify(entries) !== JSON.stringify(readLearningEntries(storage))) {
+    throw new Error('Storage changed; retry with practice paused.');
+  }
+  const invalidJsonKeys = Object.keys(entries).filter(key => {
+    if (key === 'mia_auth_owner') return false;
+    try { JSON.parse(entries[key]); return false; } catch { return true; }
+  });
+  if (!Object.keys(entries).some(key => key !== 'mia_auth_owner')) {
+    throw new Error('No learning data found in this browser.');
+  }
+  return { format: 'mia-math-learning-backup', version: 1, origin, device,
+    exportedAt, entries, invalidJsonKeys };
+}
+document.getElementById('export').addEventListener('click', () => {
+  const status = document.getElementById('status');
+  try {
+    const device = document.getElementById('device').value;
+    const backup = captureLearningBackup(localStorage, location.origin, device, new Date().toISOString());
+    const serialized = JSON.stringify(backup, null, 2);
+    const blob = new Blob([serialized], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'mia-math-backup-' + device + '-' + backup.exportedAt.replace(/[:.]/g, '-') + '.json';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    status.textContent = 'נשלחה בקשת הורדה לגיבוי (' + Object.keys(backup.entries).length + ' רשומות). בדקו שהקובץ נשמר בהורדות של כרום.' +
+      (backup.invalidJsonKeys.length ? '\nחלק מהרשומות אינן בפורמט תקין. הן נשמרו ללא שינוי; יש לבדוק אותן לפני העברה.' : '');
+  } catch {
+    status.textContent = 'הגיבוי לא נוצר. ייתכן שזה אינו הדפדפן שבו מתרגלים, שאין בו נתונים או שהגישה אליהם חסומה. אין לאפס או למחוק דבר.';
+  }
+});
+</script>
+</body>
+</html>
